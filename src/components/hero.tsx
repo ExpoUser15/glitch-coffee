@@ -1,12 +1,62 @@
 
 "use client";
 
-import { motion } from "framer-motion";
+import { useRef, useEffect } from "react";
+import { motion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { GlitchText } from "./glitch-text";
 import { GlitchButton } from "./glitch-button";
 import { ChevronRight } from "lucide-react";
+import dynamic from 'next/dynamic';
+
+// Dynamically import Spline to avoid SSR issues
+const Spline = dynamic(() => import('@splinetool/react-spline'), {
+  ssr: false,
+  loading: () => <div className="w-full h-full bg-muted/20 animate-pulse rounded-3xl" />
+});
 
 export function Hero() {
+  const splineRef = useRef<any>(null);
+  const { scrollYProgress } = useScroll();
+
+  // Mapping scroll to rotation and glitch intensity
+  // These values should be adjusted based on the specific scene object names/variables
+  const rotationY = useTransform(scrollYProgress, [0, 1], [0, Math.PI * 4]);
+  const glitchIntensity = useTransform(scrollYProgress, [0, 0.5, 1], [0, 50, 100]);
+  const cameraZ = useTransform(scrollYProgress, [0, 1], [800, 400]);
+
+  function onLoad(spline: any) {
+    splineRef.current = spline;
+    // Initial state setup if needed
+    console.log("Spline loaded successfully");
+  }
+
+  // Update Spline instance on scroll
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    if (!splineRef.current) return;
+
+    try {
+      // 1. Rotate the coffee cup
+      const coffeeCup = splineRef.current.findObjectByName('CoffeeCup') || 
+                       splineRef.current.findObjectById('89938d61-3a6d-4952-8c76-2495b5974020');
+      if (coffeeCup) {
+        coffeeCup.rotation.y = rotationY.get();
+      }
+
+      // 2. Animate Camera (Zoom in or shift)
+      const camera = splineRef.current.findObjectByName('Main Camera');
+      if (camera) {
+        camera.position.z = cameraZ.get();
+      }
+
+      // 3. Update Glitch Variable (if defined in Spline scene as a Variable)
+      // This is the cleanest way to handle "shatter" intensity
+      splineRef.current.setVariable('GlitchIntensity', glitchIntensity.get());
+
+    } catch (e) {
+      // Silently fail if objects aren't found yet
+    }
+  });
+
   return (
     <section className="relative min-h-screen flex items-center pt-20 overflow-hidden">
       <div className="container mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
@@ -42,7 +92,7 @@ export function Hero() {
           </div>
         </motion.div>
 
-        {/* Right Content: Spline 3D */}
+        {/* Right Content: Spline 3D Runtime */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -50,14 +100,11 @@ export function Hero() {
           className="relative h-[500px] md:h-[700px] w-full"
         >
           <div className="absolute inset-0 rounded-3xl overflow-hidden glass border-white/5 shadow-inner">
-            <iframe 
-              src="https://my.spline.design/untitled-9w9JWbcZ8FhkeqX9NPf8uFZ4/" 
-              frameBorder="0" 
-              width="100%" 
-              height="100%"
-              className="grayscale-[0.5] contrast-[1.1] hover:grayscale-0 transition-all duration-1000"
-              title="Spline Coffee Model"
-            ></iframe>
+            <Spline 
+              scene="https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode" 
+              onLoad={onLoad}
+              className="cursor-grab active:cursor-grabbing"
+            />
           </div>
           
           {/* Decorative elements */}
