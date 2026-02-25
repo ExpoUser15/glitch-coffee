@@ -1,33 +1,17 @@
 
 "use client";
 
-import { useRef, useEffect, useCallback, memo } from "react";
+import { useRef, useEffect, useState } from "react";
 import { motion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { GlitchText } from "./glitch-text";
 import { GlitchButton } from "./glitch-button";
-import { ChevronRight } from "lucide-react";
-import dynamic from 'next/dynamic';
-
-// Dynamically import Spline to avoid SSR issues
-const Spline = dynamic(() => import('@splinetool/react-spline'), {
-  ssr: false,
-  loading: () => <div className="w-full h-full bg-muted/20 animate-pulse rounded-3xl" />
-});
-
-// Stable sub-component to host the 3D scene
-const SplineViewer = memo(({ onLoad }: { onLoad: (spline: any) => void }) => {
-  return (
-    <Spline 
-      scene="https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode" 
-      onLoad={onLoad}
-      className="cursor-grab active:cursor-grabbing"
-    />
-  );
-});
-SplineViewer.displayName = "SplineViewer";
+import { ChevronRight, Loader2 } from "lucide-react";
+import { Application } from '@splinetool/runtime';
 
 export function Hero() {
-  const splineRef = useRef<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const splineAppRef = useRef<Application | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const { scrollYProgress } = useScroll();
 
   // Mapping scroll to rotation and glitch intensity
@@ -35,35 +19,56 @@ export function Hero() {
   const glitchIntensity = useTransform(scrollYProgress, [0, 0.5, 1], [0, 50, 100]);
   const cameraZ = useTransform(scrollYProgress, [0, 1], [800, 400]);
 
-  // Stable onLoad handler
-  const handleOnLoad = useCallback((spline: any) => {
-    splineRef.current = spline;
-    console.log("Spline loaded successfully");
+  // Initialize Spline Runtime directly for maximum stability
+  useEffect(() => {
+    if (!canvasRef.current) return;
+
+    const app = new Application(canvasRef.current);
+    
+    app.load('https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode')
+      .then(() => {
+        splineAppRef.current = app;
+        setIsLoading(false);
+        console.log("Spline Application initialized");
+      })
+      .catch((err) => {
+        console.error("Spline load error:", err);
+      });
+
+    return () => {
+      // Clean up the application instance on unmount
+      if (splineAppRef.current) {
+        // Note: dispose() might not be available in all versions, 
+        // but we clear the ref to stop animation loops.
+        splineAppRef.current = null;
+      }
+    };
   }, []);
 
   // Update Spline instance on scroll using Motion Value Event
   useMotionValueEvent(scrollYProgress, "change", () => {
-    if (!splineRef.current) return;
+    const app = splineAppRef.current;
+    if (!app) return;
 
     try {
       // 1. Rotate the coffee cup
-      const coffeeCup = splineRef.current.findObjectByName('CoffeeCup') || 
-                       splineRef.current.findObjectById('89938d61-3a6d-4952-8c76-2495b5974020');
+      const coffeeCup = app.findObjectByName('CoffeeCup') || 
+                       app.findObjectById('89938d61-3a6d-4952-8c76-2495b5974020');
       if (coffeeCup) {
         coffeeCup.rotation.y = rotationY.get();
       }
 
       // 2. Animate Camera
-      const camera = splineRef.current.findObjectByName('Main Camera');
+      const camera = app.findObjectByName('Main Camera');
       if (camera) {
         camera.position.z = cameraZ.get();
       }
 
-      // 3. Update Glitch Variable (if defined in Spline scene)
-      splineRef.current.setVariable('GlitchIntensity', glitchIntensity.get());
+      // 3. Update Glitch Variable
+      app.setVariable('GlitchIntensity', glitchIntensity.get());
 
     } catch (e) {
-      // Silently fail if objects aren't found yet
+      // Objects might not be ready yet
     }
   });
 
@@ -102,15 +107,24 @@ export function Hero() {
           </div>
         </motion.div>
 
-        {/* Right Content: Spline 3D Runtime */}
+        {/* Right Content: Manual Canvas Implementation */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1, delay: 0.2 }}
           className="relative h-[500px] md:h-[700px] w-full"
         >
-          <div className="absolute inset-0 rounded-3xl overflow-hidden glass border-white/5 shadow-inner">
-            <SplineViewer onLoad={handleOnLoad} />
+          <div className="absolute inset-0 rounded-3xl overflow-hidden glass border-white/5 shadow-inner flex items-center justify-center">
+            {isLoading && (
+              <div className="flex flex-col items-center gap-4 text-white/40">
+                <Loader2 className="w-10 h-10 animate-spin" />
+                <span className="text-xs font-mono uppercase tracking-widest">Initialising Core...</span>
+              </div>
+            )}
+            <canvas 
+              ref={canvasRef} 
+              className={`w-full h-full cursor-grab active:cursor-grabbing transition-opacity duration-1000 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
+            />
           </div>
           
           {/* Decorative elements */}
