@@ -19,29 +19,39 @@ export function Hero() {
   const glitchIntensity = useTransform(scrollYProgress, [0, 0.5, 1], [0, 50, 100]);
   const cameraZ = useTransform(scrollYProgress, [0, 1], [800, 400]);
 
-  // Initialize Spline Runtime directly for maximum stability
+  // Initialize Spline Runtime with a cancellation token for stability
   useEffect(() => {
-    if (!canvasRef.current) return;
-
-    const app = new Application(canvasRef.current);
+    let isCancelled = false;
+    const canvas = canvasRef.current;
     
-    app.load('https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode')
-      .then(() => {
-        splineAppRef.current = app;
-        setIsLoading(false);
-        console.log("Spline Application initialized");
-      })
-      .catch((err) => {
-        console.error("Spline load error:", err);
-      });
+    if (!canvas) return;
+
+    // Create a fresh application instance
+    const app = new Application(canvas);
+    
+    async function loadScene() {
+      try {
+        // Use a stable, specific scene URL
+        await app.load('https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode');
+        
+        if (!isCancelled) {
+          splineAppRef.current = app;
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          // Fallback to stop the loader if an error occurs
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadScene();
 
     return () => {
-      // Clean up the application instance on unmount
-      if (splineAppRef.current) {
-        // Note: dispose() might not be available in all versions, 
-        // but we clear the ref to stop animation loops.
-        splineAppRef.current = null;
-      }
+      isCancelled = true;
+      // We clear the reference to prevent the animation loop from trying to update a stale instance
+      splineAppRef.current = null;
     };
   }, []);
 
@@ -68,7 +78,7 @@ export function Hero() {
       app.setVariable('GlitchIntensity', glitchIntensity.get());
 
     } catch (e) {
-      // Objects might not be ready yet
+      // Elements might not be ready yet in the current frame
     }
   });
 
@@ -107,7 +117,7 @@ export function Hero() {
           </div>
         </motion.div>
 
-        {/* Right Content: Manual Canvas Implementation */}
+        {/* Right Content */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
