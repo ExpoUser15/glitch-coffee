@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useCallback, memo } from "react";
 import { motion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { GlitchText } from "./glitch-text";
 import { GlitchButton } from "./glitch-button";
@@ -14,24 +14,35 @@ const Spline = dynamic(() => import('@splinetool/react-spline'), {
   loading: () => <div className="w-full h-full bg-muted/20 animate-pulse rounded-3xl" />
 });
 
+// Stable sub-component to host the 3D scene
+const SplineViewer = memo(({ onLoad }: { onLoad: (spline: any) => void }) => {
+  return (
+    <Spline 
+      scene="https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode" 
+      onLoad={onLoad}
+      className="cursor-grab active:cursor-grabbing"
+    />
+  );
+});
+SplineViewer.displayName = "SplineViewer";
+
 export function Hero() {
   const splineRef = useRef<any>(null);
   const { scrollYProgress } = useScroll();
 
   // Mapping scroll to rotation and glitch intensity
-  // These values should be adjusted based on the specific scene object names/variables
   const rotationY = useTransform(scrollYProgress, [0, 1], [0, Math.PI * 4]);
   const glitchIntensity = useTransform(scrollYProgress, [0, 0.5, 1], [0, 50, 100]);
   const cameraZ = useTransform(scrollYProgress, [0, 1], [800, 400]);
 
-  function onLoad(spline: any) {
+  // Stable onLoad handler
+  const handleOnLoad = useCallback((spline: any) => {
     splineRef.current = spline;
-    // Initial state setup if needed
     console.log("Spline loaded successfully");
-  }
+  }, []);
 
-  // Update Spline instance on scroll
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+  // Update Spline instance on scroll using Motion Value Event
+  useMotionValueEvent(scrollYProgress, "change", () => {
     if (!splineRef.current) return;
 
     try {
@@ -42,14 +53,13 @@ export function Hero() {
         coffeeCup.rotation.y = rotationY.get();
       }
 
-      // 2. Animate Camera (Zoom in or shift)
+      // 2. Animate Camera
       const camera = splineRef.current.findObjectByName('Main Camera');
       if (camera) {
         camera.position.z = cameraZ.get();
       }
 
-      // 3. Update Glitch Variable (if defined in Spline scene as a Variable)
-      // This is the cleanest way to handle "shatter" intensity
+      // 3. Update Glitch Variable (if defined in Spline scene)
       splineRef.current.setVariable('GlitchIntensity', glitchIntensity.get());
 
     } catch (e) {
@@ -100,11 +110,7 @@ export function Hero() {
           className="relative h-[500px] md:h-[700px] w-full"
         >
           <div className="absolute inset-0 rounded-3xl overflow-hidden glass border-white/5 shadow-inner">
-            <Spline 
-              scene="https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode" 
-              onLoad={onLoad}
-              className="cursor-grab active:cursor-grabbing"
-            />
+            <SplineViewer onLoad={handleOnLoad} />
           </div>
           
           {/* Decorative elements */}
