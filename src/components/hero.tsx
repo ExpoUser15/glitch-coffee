@@ -14,25 +14,25 @@ export function Hero() {
   const [isLoading, setIsLoading] = useState(true);
   const { scrollYProgress } = useScroll();
 
-  // Mapping scroll to rotation and glitch intensity
-  const rotationY = useTransform(scrollYProgress, [0, 1], [0, Math.PI * 4]);
+  // Mapping scroll progress to transformations
+  // Note: These object names (CoffeeCup, Main Camera) might need adjustment 
+  // depending on the internal naming of the new particle scene.
+  const rotationY = useTransform(scrollYProgress, [0, 1], [0, Math.PI * 2]);
   const glitchIntensity = useTransform(scrollYProgress, [0, 0.5, 1], [0, 50, 100]);
-  const cameraZ = useTransform(scrollYProgress, [0, 1], [800, 400]);
+  const cameraZ = useTransform(scrollYProgress, [0, 1], [1000, 500]);
 
-  // Initialize Spline Runtime with a cancellation token for stability
   useEffect(() => {
     let isCancelled = false;
     const canvas = canvasRef.current;
     
     if (!canvas) return;
 
-    // Create a fresh application instance
     const app = new Application(canvas);
     
     async function loadScene() {
       try {
-        // Use a stable, specific scene URL
-        await app.load('https://prod.spline.design/9w9JWbcZ8FhkeqX9/scene.splinecode');
+        // Updated Spline URL as requested
+        await app.load('https://prod.spline.design/Osu3ANHw5bPXFabmCpCdqWsg/scene.splinecode');
         
         if (!isCancelled) {
           splineAppRef.current = app;
@@ -40,7 +40,6 @@ export function Hero() {
         }
       } catch (err) {
         if (!isCancelled) {
-          // Fallback to stop the loader if an error occurs
           setIsLoading(false);
         }
       }
@@ -50,35 +49,36 @@ export function Hero() {
 
     return () => {
       isCancelled = true;
-      // We clear the reference to prevent the animation loop from trying to update a stale instance
       splineAppRef.current = null;
     };
   }, []);
 
-  // Update Spline instance on scroll using Motion Value Event
+  // Update Spline instance on scroll
   useMotionValueEvent(scrollYProgress, "change", () => {
     const app = splineAppRef.current;
     if (!app) return;
 
     try {
-      // 1. Rotate the coffee cup
-      const coffeeCup = app.findObjectByName('CoffeeCup') || 
-                       app.findObjectById('89938d61-3a6d-4952-8c76-2495b5974020');
-      if (coffeeCup) {
-        coffeeCup.rotation.y = rotationY.get();
+      // Attempt to find objects to animate. If they don't exist in the new scene, 
+      // these will fail silently due to the try-catch and null checks.
+      const targetObject = app.findObjectByName('CoffeeCup') || 
+                          app.findObjectByName('ParticleGroup') ||
+                          app.findObjectById('89938d61-3a6d-4952-8c76-2495b5974020');
+      
+      if (targetObject) {
+        targetObject.rotation.y = rotationY.get();
       }
 
-      // 2. Animate Camera
       const camera = app.findObjectByName('Main Camera');
       if (camera) {
         camera.position.z = cameraZ.get();
       }
 
-      // 3. Update Glitch Variable
+      // Driving custom variables if defined in the scene
       app.setVariable('GlitchIntensity', glitchIntensity.get());
 
     } catch (e) {
-      // Elements might not be ready yet in the current frame
+      // Elements might not be ready or named differently
     }
   });
 
