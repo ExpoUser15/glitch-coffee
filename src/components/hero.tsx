@@ -1,0 +1,75 @@
+
+"use client";
+
+import { motion } from "framer-motion";
+import { GlitchText } from "./glitch-text";
+import { GlitchButton } from "./glitch-button";
+import { ChevronRight } from "lucide-react";
+
+export function Hero() {
+  return (
+    <section className="relative min-h-screen flex items-center pt-20 overflow-hidden">
+      <div className="container mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
+        {/* Left Content */}
+        <motion.div
+          initial={{ opacity: 0, x: -50 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="relative z-10"
+        >
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/20 border border-accent/30 text-secondary text-xs font-bold mb-6">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary"></span>
+            </span>
+            SYSTEM ONLINE: v2.4.0
+          </div>
+          
+          <h1 className="text-6xl md:text-8xl font-black leading-none mb-6">
+            <GlitchText text="BREWING" className="block text-white" />
+            <GlitchText text="THE FUTURE" className="block text-primary" />
+          </h1>
+          
+          <p className="text-lg md:text-xl text-white/60 mb-8 max-w-lg leading-relaxed">
+            Experience the singularity in every cup. We merge cutting-edge tech with quantum-roasted beans for a caffeinated evolution.
+          </p>
+          
+          <div className="flex flex-wrap gap-4">
+            <GlitchButton variant="primary" className="flex items-center gap-2">
+              ENTER THE LAB <ChevronRight className="w-4 h-4" />
+            </GlitchButton>
+            <GlitchButton variant="outline">VIEW MENU</GlitchButton>
+          </div>
+        </motion.div>
+
+        {/* Right Content: Spline 3D */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1, delay: 0.2 }}
+          className="relative h-[500px] md:h-[700px] w-full"
+        >
+          <div className="absolute inset-0 rounded-3xl overflow-hidden glass border-white/5 shadow-inner">
+            <iframe 
+              src="https://my.spline.design/untitled-9w9JWbcZ8FhkeqX9NPf8uFZ4/" 
+              frameBorder="0" 
+              width="100%" 
+              height="100%"
+              className="grayscale-[0.5] contrast-[1.1] hover:grayscale-0 transition-all duration-1000"
+              title="Spline Coffee Model"
+            ></iframe>
+          </div>
+          
+          {/* Decorative elements */}
+          <div className="absolute -top-10 -right-10 w-40 h-40 bg-secondary/10 blur-[80px] rounded-full" />
+          <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-primary/10 blur-[80px] rounded-full" />
+        </motion.div>
+      </div>
+
+      {/* Background Grid Pattern */}
+      <div className="absolute inset-0 z-0 opacity-10 pointer-events-none">
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff10_1px,transparent_1px),linear-gradient(to_bottom,#ffffff10_1px,transparent_1px)] bg-[size:40px_40px]" />
+      </div>
+    </section>
+  );
+}
